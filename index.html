@@ -1,20 +1,133 @@
-<!DOCTYPE html>
-<html>
-    <body>
-        <head>
-            The Lifecycle of a <Strong>Star</Strong>
-        </head>
-        <p>
-            Link to the Nasa Website about <a href="https://science.nasa.gov/mission/webb/star-lifecycle/">a star's life cycle</a>.
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rishi Nela's computer science portfolio featuring networking systems, reliable transport, routing, and API security policy engineering.">
+  <title>Rishi Nela | Computer Science Portfolio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="index.html" aria-label="Rishi Nela, home">Rishi Nelakurti</a>
+      <nav aria-label="Main navigation">
+        <a href="#projects">Projects</a>
+        <a href="#about">About</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
 
-            Stars begin as large clumps of gasses floating around in space. Over massively long periods of time, the gravity of the gasses cause them to coalesce, 
-            pressing them together until the gravity is strong enough to sustain fusion between hydrogen atoms. They fuse into helium atoms and release energy 
-            when doing so, creating an outward force that counteracts the force of gravity pushing inwards, creating an equlibrium that makes that stars we know
-            sustain their fusion without collapsing in on themselves. Stars upon burning through a certain amount of hydrogen, start fusing helium to sustain the 
-            reaction, and this cycle of slowly increasing the elements for fusion continues until iron is reached, where far less energy is produced on fusion. 
-            This upsets the balance of gravity pulling inward and fusion pushing outward, eventually leading to a star's death shortly after fusion into iron
-            begins.
-        </p>
-        <img src="https://images-assets.nasa.gov/image/PIA25628/PIA25628~large.jpg?w=1920&h=1920&fit=clip&crop=faces%2Cfocalpoint" alt="The Sun" />
-    </body>
+  <main id="main">
+    <section class="hero" aria-labelledby="intro-title">
+      <h1 id="intro-title">Hi, I’m Rishi Nelakurti<br><span>Computer Science | Networking &amp; Systems</span></h1>
+      <p class="hero-copy">I’m a computer science student with data engineering internship experience and hands-on work in networking and systems. I build software around real constraints, from unreliable networks to secure request processing. This portfolio highlights my implementations, design decisions, and engineering tradeoffs.</p>
+      <div class="hero-actions">
+        <a class="button button-primary" href="#projects">Explore projects <span aria-hidden="true">↓</span></a>
+        <a class="text-link" href="https://github.com/RishiNela">View my GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="projects" id="projects" aria-labelledby="projects-title">
+      <div class="projects-inner">
+        <div class="section-heading">
+        <div>
+          <h2 id="projects-title">Projects</h2>
+        </div>
+       </div>
+
+      <div class="project-grid">
+        <article class="project-card">
+          <h3 class="card-title">Model Access Gateway</h3>
+          <div class="project-card-content"><p>A Java HTTP gateway that meters chat requests across local Time, WHOIS, and Redis services before forwarding approved requests to a model.</p></div>
+          <details class="project-details">
+            <summary class="read-more">Expand <span aria-hidden="true">↗</span><span class="visually-hidden"> about the P1 Model Access Gateway</span></summary>
+            <div class="project-writeup">
+              <section><h4>Problem &amp; boundary</h4><p>The gateway exposes a plain-text <code>POST /chat</code> endpoint and meters access to a model backend. It parses one HTTP/1.1 request per connection, validates the user ID, content type, content length, and UTF-8 body, then either rejects the request or forwards it to the model. I implemented the request and metering methods in <code>Gateway.java</code>. The project package also contains the Time, WHOIS, and Redis-compatible services, local fLLM provider JAR, launcher, and startup/configuration support.</p></section>
+              <section><h4>Architecture &amp; tradeoffs</h4><ul class="prompt-list"><li><strong>Request framing:</strong> HTTP lines require CRLF; header names are normalized case-insensitively, duplicate headers are rejected, and <code>Content-Length</code> bounds the exact UTF-8 body read.</li><li><strong>Window and tier:</strong> The gateway reads four bytes from an RFC 868 Time service, interprets them as unsigned seconds since 1900, and divides by 60 to form a fixed-minute window. WHOIS records determine the caller tier; an unknown user receives the default tier.</li><li><strong>Concurrent metering:</strong> The Time lookup must finish first because its window is part of the Redis key. WHOIS and Redis are then queried concurrently. Redis <code>INCR</code> atomically returns the request attempt number; default callers are limited to 3 attempts per window and registered callers to 10.</li><li><strong>Forwarding:</strong> The gateway calls the supplied fLLM client only when the attempt is within the tier limit. The request handler uses virtual threads; backend sockets have timeouts and are closed after use.</li></ul></section>
+              <section><h4>Request boundaries</h4><p>The gateway validates request framing and required headers before contacting the backend. Default callers are limited to three attempts per fixed-minute window; registered callers are limited to ten, with the next attempt rejected as HTTP 429. The Time service establishes the window before WHOIS and Redis are queried concurrently, and Redis <code>INCR</code> provides the atomic attempt count.</p></section>
+              <section><h4>Example request</h4><p>Send a plain-text chat request to the local gateway:</p><pre><code>curl -i -X POST \
+  -H "X-User-ID: alice" \
+  -H "Content-Type: text/plain" \
+  --data "How are you today?" \
+  http://127.0.0.1:8080/chat</code></pre></section>
+              <section><h4>Limitations &amp; next steps</h4><p>The gateway handles one HTTP/1.1 request per connection and does not retain conversation history. The local fLLM is a test backend. A natural extension would be persistent connections and multi-turn conversation support.</p></section>
+              <section><h4>Code &amp; attribution</h4><p><a href="https://github.com/RishiNela/Model-Access-Gateway-Rishi">View the Model Access Gateway source on GitHub ↗</a>.</p><p><strong>My implementation:</strong> the seven <code>Gateway.java</code> methods <code>serve</code>, <code>readRequest</code>, <code>readLine</code>, <code>currentWindow</code>, <code>lookupTier</code>, <code>increment</code>, and the five-argument <code>writeResponse</code> overload. <strong>Supporting course materials:</strong> the Time, WHOIS, and Redis-compatible services, launcher, gateway startup/configuration, fLLM adapter, and local fLLM JAR.</p></section>
+            </div>
+          </details>
+        </article>
+        <article class="project-card">
+          <h3 class="card-title">Reliable UDP File Transfer</h3>
+          <div class="project-card-content"><p>A Java 21 sliding-window sender that transfers files over UDP and recovers from packet loss using cumulative ACKs.</p></div>
+          <details class="project-details">
+            <summary class="read-more">Expand <span aria-hidden="true">↗</span><span class="visually-hidden"> about Reliable UDP File Transfer</span></summary>
+            <div class="project-writeup">
+              <section><h4>Problem &amp; boundary</h4><p>I implemented the sender transport state machine in <code>sender.java</code>. It transfers a file over UDP through a network simulator that can drop, delay, reorder, or throttle data and acknowledgements. Each datagram carries one message; file data is divided into segments of up to 1,000 bytes, and the receiver returns cumulative ACKs for in-order data.</p><p><strong>My implementation:</strong> <code>sendStep</code>, <code>fillWindow</code>, <code>handleAck</code>, <code>handleAdvancingAck</code>, <code>handleDuplicateAck</code>, <code>handleTimeout</code>, <code>applyAckCredits</code>, and <code>updateRtt</code>. The sender starter supplies file preparation, packet construction, socket operations, ACK parsing, event formats, and thread lifecycle.</p></section>
+              <section><h4>Architecture &amp; tradeoffs</h4><ul class="prompt-list"><li><strong>Sliding window:</strong> <code>base</code> tracks the oldest unacknowledged segment and <code>nextSeqNum</code> the next first-send. The configurable window is capped at 32 segments.</li><li><strong>Loss recovery:</strong> One timer tracks the oldest outstanding data. On timeout, the sender backs off its RTO and retransmits the full outstanding range in order (Go-Back-N). The third duplicate ACK fast-retransmits only the base segment, at most once for that base.</li><li><strong>RTT and congestion:</strong> RTT samples use <code>System.nanoTime()</code>, Jacobson/Karels-style smoothed RTT and deviation, and Karn's rule to skip retransmitted segments. The congestion window grows with slow start and congestion-avoidance ACK credits, and is reduced on loss signals.</li><li><strong>Integrity:</strong> The transfer includes an MD5 checksum to detect corrupted or incomplete file output; it is an integrity check, not authentication.</li></ul></section>
+              <section><h4>Verification &amp; edge cases</h4><p>The one-segment, packet-loss, fast-retransmit, and delayed runs completed successfully. The data-loss run recovered from a timeout with two retransmissions. In the fast-retransmit run, the third duplicate ACK triggered retransmission of sequence 16, exercising the sender's loss-recovery path.</p></section>
+              <section><h4>Evidence</h4><ul><li><code>short.sender.log</code>: 1 segment, 0 retransmissions, 0 timeouts; the 777-byte received output matches <code>short.bin</code>.</li><li><code>data.sender.log</code>: 8 segments complete with 2 retransmissions after a timeout; the 8,000-byte received outputs match <code>medium.bin</code>.</li><li><code>fast.sender.log</code>: 48 segments complete; the third duplicate ACK triggers <code>FAST_RETRANSMIT seq=16</code>. The 48,000-byte output matches <code>long.bin</code>.</li><li><code>delay.sender.log</code>: 48 segments complete with average sampled RTT of 316.610 ms; the received output matches <code>long.bin</code>.</li></ul><p>Received output hashes matched their source files; generated <code>.received</code> files are not part of the repository.</p></section>
+              <section><h4>Limitations &amp; next steps</h4><p>The sender follows the receiver's cumulative-ACK, in-order behavior rather than implementing the full TCP specification. Its MD5 checksum detects transfer corruption but does not provide authentication. Future work could evaluate interoperability with additional receiver behaviors and network conditions.</p></section>
+              <section><h4>Code &amp; attribution</h4><p><a href="https://github.com/RishiNela/Reliable-UDP-File-Transfer">View the Reliable UDP File Transfer repository on GitHub ↗</a>.</p><p><strong>My implementation:</strong> the eight transport-state methods in <code>sender.java</code>: <code>sendStep</code>, <code>fillWindow</code>, <code>handleAck</code>, <code>handleAdvancingAck</code>, <code>handleDuplicateAck</code>, <code>handleTimeout</code>, <code>applyAckCredits</code>, and <code>updateRtt</code>. <strong>Supporting course materials:</strong> the sender's file, packet, socket, ACK, event, and lifecycle helpers, plus <code>receiver.java</code>, <code>proxy.java</code>, and <code>test-transfer.sh</code>.</p></section>
+            </div>
+          </details>
+        </article>
+        <article class="project-card">
+          <h3 class="card-title">Link-State Routing Controller</h3>
+          <div class="project-card-content"><p>Processes topology changes and publishes versioned forwarding tables computed from shortest paths.</p></div>
+          <details class="project-details">
+            <summary class="read-more">Expand <span aria-hidden="true">↗</span><span class="visually-hidden"> about Link-State Routing Controller</span></summary>
+            <div class="project-writeup">
+              <section><h4>Problem &amp; boundary</h4><p>I implemented the routing controller's event coordination and forwarding-table construction for a simulated network. It accepts topology initialization and link-up/link-down events, then makes the resulting routes available as snapshots and queries. The supplied runtime provides the server and routing infrastructure.</p></section>
+              <section><h4>Architecture &amp; tradeoffs</h4><ul><li><strong>Ordered updates:</strong> <code>RoutingController.handle</code> is synchronized so topology events and route computations are processed in order.</li><li><strong>Consistent computation:</strong> Each accepted event is applied before taking one graph snapshot; the provided Dijkstra solver computes paths from each router against that snapshot.</li><li><strong>Publication:</strong> <code>ForwardingTableBuilder.build</code> follows predecessor chains to find first hops, includes self and unreachable destinations, and returns an unmodifiable table. The controller publishes the complete next generation together, rather than exposing partial tables.</li><li><strong>Tradeoff:</strong> Serializing recomputation avoids stale or overlapping publications, but route calculation happens on the event-processing path.</li></ul></section>
+              <section><h4>Verification &amp; edge cases</h4><p>I compiled with Java 21 and ran the focused forwarding tests; all 9 cases passed. The stale-route case verifies that a newly unreachable destination is removed from the rebuilt table while the previous table remains unchanged.</p></section>
+              <section><h4>Evidence</h4><p><code>javac --release 21 cpe.java ForwardingTests.java</code> followed by <code>java -cp . ForwardingTests</code> reports <code>9/9 cases passed</code>. The cases cover self, direct, multihop, and unreachable destinations; equal-cost paths; large costs; immutable tables; and stale-route removal. This focused suite tests forwarding construction rather than the complete controller/server integration.</p></section>
+              <section><h4>Limitations &amp; next steps</h4><p>This is a course-scale simulated routing controller. It recomputes every router's table after each accepted topology event; incremental route updates and measurements on larger topologies would be useful next steps.</p></section>
+              <section><h4>Code &amp; attribution</h4><p><a href="https://github.com/RishiNela/Link-State-Routing-Controller">View the Link-State Routing Controller source on GitHub ↗</a>.</p><p><strong>My implementation:</strong> <code>RoutingController.handle(TopologyEvent)</code> and <code>ForwardingTableBuilder.build(GraphSnapshot, ShortestPathResult)</code> in <code>cpe.java</code>. <strong>Supporting course materials:</strong> the server and message handling, JSON parser, graph model, Dijkstra solver, event and route types, audit records, atomic forwarding store, <code>ForwardingTests.java</code>, and <code>TopologySimulator.py</code>.</p></section>
+            </div>
+          </details>
+        </article>
+        <article class="project-card">
+          <h3 class="card-title">Edge API Security Policy Engine</h3>
+          <div class="project-card-content"><p>Evaluates API requests using per-IP rate limits, token authorization, object-ownership checks, and request-schema validation.</p></div>
+          <details class="project-details">
+            <summary class="read-more">Expand <span aria-hidden="true">↗</span><span class="visually-hidden"> about Edge API Security Policy Engine</span></summary>
+            <div class="project-writeup">
+              <section><h4>Problem &amp; boundary</h4><p>I implemented a trace-driven Java policy engine in <code>EdgePolicy.java</code>. It evaluates synthetic API requests and returns an allow/deny decision with an HTTP-style status and reason. The supplied <code>Main.java</code> reads request traces and reports decisions and summary counts.</p></section>
+              <section><h4>Architecture &amp; tradeoffs</h4><ul><li><strong>Rate limiting:</strong> A token bucket tracks capacity and refill time independently for each IP address. Rate limiting runs before authentication and schema checks, so rejected requests still consume bucket tokens.</li><li><strong>Authorization:</strong> Registered tokens map to users and roles. The engine rejects missing or unknown tokens, checks user ownership in supported resource paths, and permits the admin role to access another user's resource.</li><li><strong>Schema validation:</strong> The supported request shapes are intentionally narrow: GET requests may not carry a body, while POST order bodies must contain valid <code>item</code> and <code>amount</code> fields. Unsupported methods, fields, and malformed values are rejected.</li><li><strong>Tradeoff:</strong> Keeping token and bucket state in memory makes the trace engine simple to run, but does not provide persistence or shared rate limits across multiple processes.</li></ul></section>
+              <section><h4>Verification &amp; edge cases</h4><p>I compiled with Java 21 using <code>javac -Xlint:all -Werror Main.java EdgePolicy.java</code> and ran all five provided traces. The mixed trace confirms decision ordering: a BOLA denial and a schema denial consume the same IP's bucket tokens, so its next request is rate-limited, while a request from another IP is evaluated independently.</p></section>
+              <section><h4>Evidence</h4><ul><li><code>clean.trace</code>: 5 of 5 requests allowed.</li><li><code>ratelimit.trace</code>: 5 allowed and 2 rate-limited out of 7 requests.</li><li><code>bola.trace</code>: 2 allowed and 5 authorization-related denials out of 7.</li><li><code>schema.trace</code>: 1 allowed and 6 schema denials out of 7.</li><li><code>mixed.trace</code>: 1 allowed, 1 rate-limited, 1 authorization denial, and 1 schema denial.</li></ul><p>Each run prints individual decisions and a final <code>STATS</code> summary.</p></section>
+              <section><h4>Limitations &amp; next steps</h4><p>The engine evaluates request traces and keeps token and per-IP bucket state in memory; it is not a deployed API gateway. Its routes and request schemas match the supported project cases. A production-oriented extension would use shared state for consistent rate limiting across processes.</p></section>
+              <section><h4>Code &amp; attribution</h4><p><a href="https://github.com/RishiNela/Edge-API-Security-Policy-Engine-Rishi">View the Edge API Security Policy Engine source on GitHub ↗</a>.</p><p><strong>My implementation:</strong> the policy logic in <code>EdgePolicy.java</code>, including rate limiting, token and ownership checks, schema validation, and decision evaluation. <strong>Supporting course materials:</strong> <code>Main.java</code>, the <code>Makefile</code>, and the five trace fixtures in <code>test_tr/</code>.</p></section>
+            </div>
+          </details>
+        </article>
+      </div>
+      </div>
+    </section>
+
+    <section class="about section-wrap" id="about" aria-labelledby="about-title">
+      <div class="about-label">
+        <p class="eyebrow">A little context</p>
+        <h2 id="about-title">How I approach<br>engineering</h2>
+      </div>
+      <div class="about-copy">
+        <p>I want my project notes to be useful to another engineer: what problem I was solving, what I implemented, what constraints shaped the design, and how I checked the result.</p>
+        <a class="text-link" href="https://github.com/RishiNela">Browse the code on GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="contact section-wrap" id="contact" aria-labelledby="contact-title">
+      <p class="eyebrow">Get in touch</p>
+      <h2 id="contact-title">Let’s talk about<br><span>engineering.</span></h2>
+      <a class="button button-light" href="https://github.com/RishiNela">Find me on GitHub <span aria-hidden="true">↗</span></a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>© <span>Rishi Nela</span></span>
+    <a href="#main">Back to top ↑</a>
+  </footer>
+</body>
 </html>
